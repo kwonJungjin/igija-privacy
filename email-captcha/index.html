@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- 생성 이유: 사용자 정보 없이 Turnstile Managed 결과만 iOS bridge로 전하는 미배포 후보다. -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src https://challenges.cloudflare.com; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>사람 확인</title>
+</head>
+<body>
+<div id="challenge"></div>
+<script>
+"use strict";
+// 창업자가 Managed widget으로 발급한 공개 키만 넣는다(12-03). 게시 위치 https://kwonjungjin.github.io/igija-privacy/email-captcha/. secret 금지.
+// ios/Igija/Igija/Core/Account/EmailCaptcha.swift의 siteKey와 짝을 맞춘다(Release Archive 검사).
+const SITE_KEY = "0x4AAAAAAGdjZrJmYYTRAcwA";
+let finished = false;
+let widget;
+let deadline;
+function finish(event, token) {
+  if (finished) return;
+  finished = true;
+  clearTimeout(deadline);
+  const handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.emailCaptcha;
+  if (handler) handler.postMessage(event === "complete" ? {event, token} : {event});
+  if (widget !== undefined && window.turnstile) window.turnstile.remove(widget);
+}
+function renderChallenge() {
+  if (finished) return;
+  widget = window.turnstile.render("#challenge", {
+    sitekey: SITE_KEY,
+    retry: "never",
+    "refresh-expired": "never",
+    "refresh-timeout": "never",
+    "response-field": false,
+    callback: token => finish("complete", token),
+    "expired-callback": () => finish("expired"),
+    "timeout-callback": () => finish("expired"),
+    "error-callback": () => { finish("error"); return true; }
+  });
+}
+if (!SITE_KEY) {
+  finish("error");
+} else {
+  deadline = setTimeout(() => finish("expired"), 120000);
+  const script = document.createElement("script");
+  script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=renderChallenge&render=explicit";
+  script.async = true;
+  script.onerror = () => finish("error");
+  document.head.appendChild(script);
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) finish("expired"); });
+</script>
+</body>
+</html>
